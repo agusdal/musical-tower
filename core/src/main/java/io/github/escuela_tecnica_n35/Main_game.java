@@ -322,8 +322,8 @@ public class Main_game extends ApplicationAdapter {
         float delta = Gdx.graphics.getDeltaTime();
 
         musica.actualizar(
-        	    enMenuPrincipal ? null : juego.getEtapaActual()
-        	);
+            enMenuPrincipal ? null : juego.getEtapaActual()
+        );
 
         ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
 
@@ -373,7 +373,7 @@ public class Main_game extends ApplicationAdapter {
 
                     menuPartidas.mostrarMensaje(
                         "No hay partidas guardadas. "
-                        + "Elegí un slot y Nueva partida."
+                            + "Elegí un slot y Nueva partida."
                     );
 
                     viendoPartidas = true;
@@ -576,7 +576,7 @@ public class Main_game extends ApplicationAdapter {
             dashDisponibleAire = 1;
         }
 
-        jugador.setEstado(seMueve, mirandoIzquierda, enElPiso, velocidadActualY);
+        jugador.setEstado(seMueve, mirandoIzquierda, enElPiso, velocidadActualY, haciendoDash, direccionDash);
 
         comprobarAtaqueJugador();
 
@@ -632,6 +632,9 @@ public class Main_game extends ApplicationAdapter {
         font.dispose();
         shapeRenderer.dispose();
         texturaMoneda.dispose();
+        if (jugador != null) {
+            jugador.dispose();
+        }
         texturaBicho.dispose();
         texturaMosca.dispose();
         texturaPlataforma.dispose();

@@ -11,40 +11,39 @@ public class Jugador extends Entidad {
     private Inventario inventario;
     private Item objetoActivo;
 
-    // Desfase únicamente visual.
-    //
-    // Valor PROVISIONAL.
-    // Ajustalo mirando dónde quedan exactamente los pies.
     private static final float OFFSET_SPRITE_Y = -45f;
+    private static final float ANCHO_SPRITE = 340f;
+    private static final float ALTO_SPRITE = 300f;
 
-	// Tamaño visual con el que dibujamos al jugador.
-	// Ajustalo si después agrandás o achicás el personaje.
-	private static final float ANCHO_SPRITE = 160f;
-	private static final float ALTO_SPRITE = 260f;
+    private Texture kmdSheet;
 
-    // Frames individuales
-    private TextureRegion frameQuieto;
+    // Frames individuales (KMD.png: 3 columnas x 7 filas)
+    private TextureRegion frameEstatico;
 
     private TextureRegion frameSaltoDerecha;
     private TextureRegion frameCaidaDerechaInicio;
     private TextureRegion frameCaidaDerechaEstatico;
+    private TextureRegion frameDashDerecha;
 
     private TextureRegion frameSaltoIzquierda;
     private TextureRegion frameCaidaIzquierdaInicio;
     private TextureRegion frameCaidaIzquierdaEstatico;
+    private TextureRegion frameDashIzquierda;
 
-    // Animaciones
+    // Animaciones de caminata
     private Animation<TextureRegion> animCaminarDerecha;
     private Animation<TextureRegion> animCaminarIzquierda;
 
     private float stateTime = 0f;
-    private float tiempoCaida = 0f; // Para controlar la transición durante la caída
+    private float tiempoCaida = 0f;
 
     // Estados
     private boolean moviendose = false;
     private boolean mirandoIzquierda = false;
     private boolean enElPiso = true;
     private float velocidadY = 0f;
+    private boolean haciendoDash = false;
+    private int direccionDash = 1;
 
     private Ataque ataqueNormal;
     private Ataque ataquePogo;
@@ -64,85 +63,99 @@ public class Jugador extends Entidad {
 
     private int cargasPocima = CARGAS_MAXIMAS_POCIMA;
 
+    private TextureRegion obtenerFramePorNumero(TextureRegion[][] grilla, int numeroFrame) {
+        int indice = numeroFrame - 1;
+        int fila = indice / 3;
+        int col = indice % 3;
+        return grilla[fila][col];
+    }
 
-    public Jugador(String nombre, Posicion posicion, int vidaMax, float velocidad, int daño) { // CONSTRUCTOR
-
+    public Jugador(String nombre, Posicion posicion, int vidaMax, float velocidad, int daño) {
         super(nombre, posicion, vidaMax, velocidad, daño);
 
         this.monedas = 0;
         this.inventario = new Inventario();
 
-	    // --------------------------------------------------
-	    // ATAQUES DEL JUGADOR
-	    // --------------------------------------------------
-
         ataqueNormal = new Ataque(
-        	    "Ataque normal",
-        	    daño,
-        	    ANCHO_ATAQUE_INICIAL,
-        	    ALTO_ATAQUE_INICIAL,
-        	    COOLDOWN_ATAQUE_INICIAL
-        	);
-
-
-	    ataquePogo = new Ataque(
-	        "Pogo",
-	        daño,
-	        100f,
-	        100f,
-	        0.25f
-	    );
-
-
-	     // Registramos ambos ataques también
-	     // en la lista general de Entidad.
-	    agregarAtaque(ataqueNormal);
-	    agregarAtaque(ataquePogo);
-
-        Texture walkSheet = new Texture("frames.png");
-        int FRAME_COLS = 17;
-        int FRAME_ROWS = 1;
-
-        TextureRegion[][] tmp = TextureRegion.split(
-            walkSheet,
-            walkSheet.getWidth() / FRAME_COLS,
-            walkSheet.getHeight() / FRAME_ROWS
+            "Ataque normal",
+            daño,
+            ANCHO_ATAQUE_INICIAL,
+            ALTO_ATAQUE_INICIAL,
+            COOLDOWN_ATAQUE_INICIAL
         );
 
-        // Frame 0: Quieto
-        frameQuieto = tmp[0][0];
+        ataquePogo = new Ataque(
+            "Pogo",
+            daño,
+            100f,
+            100f,
+            0.25f
+        );
 
-        // Frames 1 a 5: Caminata Derecha (5 frames)
+        agregarAtaque(ataqueNormal);
+        agregarAtaque(ataquePogo);
+
+        kmdSheet = new Texture("KMD.png");
+        int KMD_COLS = 3;
+        int KMD_ROWS = 7;
+
+        TextureRegion[][] tmp = TextureRegion.split(
+            kmdSheet,
+            kmdSheet.getWidth() / KMD_COLS,
+            kmdSheet.getHeight() / KMD_ROWS
+        );
+
+        // 1: estático
+        frameEstatico = obtenerFramePorNumero(tmp, 1);
+
+        // 2 a 6: caminar hacia la derecha
         TextureRegion[] framesDerecha = new TextureRegion[5];
         for (int i = 0; i < 5; i++) {
-            framesDerecha[i] = tmp[0][i + 1];
+            framesDerecha[i] = obtenerFramePorNumero(tmp, 2 + i);
         }
         animCaminarDerecha = new Animation<TextureRegion>(0.09f, framesDerecha);
 
-        // Frame 6: Salto Derecha
-        frameSaltoDerecha = tmp[0][6];
+        // 7: saltar hacia la derecha
+        frameSaltoDerecha = obtenerFramePorNumero(tmp, 7);
 
-        // Frames 7 y 8: Caída Derecha (Instante inicial vs Estático)
-        frameCaidaDerechaInicio = tmp[0][7];
-        frameCaidaDerechaEstatico = tmp[0][8];
+        // 8 y 9: caída post salto hacia la derecha
+        frameCaidaDerechaInicio = obtenerFramePorNumero(tmp, 8);
+        frameCaidaDerechaEstatico = obtenerFramePorNumero(tmp, 9);
 
-        // Frames 9 a 13: Caminata Izquierda (5 frames)
+        // 10 a 14: caminar hacia la izquierda
         TextureRegion[] framesIzquierda = new TextureRegion[5];
         for (int i = 0; i < 5; i++) {
-            framesIzquierda[i] = tmp[0][i + 9];
+            framesIzquierda[i] = obtenerFramePorNumero(tmp, 10 + i);
         }
         animCaminarIzquierda = new Animation<TextureRegion>(0.09f, framesIzquierda);
 
-        // Frame 14: Salto Izquierda
-        frameSaltoIzquierda = tmp[0][14];
+        // 15: saltar hacia la izquierda
+        frameSaltoIzquierda = obtenerFramePorNumero(tmp, 15);
 
-        // Frames 15 y 16: Caída Izquierda (Instante inicial vs Estático)
-        frameCaidaIzquierdaInicio = tmp[0][15];
-        frameCaidaIzquierdaEstatico = tmp[0][16];
+        // 16 y 17: caída post salto hacia la izquierda
+        frameCaidaIzquierdaInicio = obtenerFramePorNumero(tmp, 16);
+        frameCaidaIzquierdaEstatico = obtenerFramePorNumero(tmp, 17);
+
+        // 18: dash hacia la derecha | 19: dash hacia la izquierda
+        frameDashDerecha = obtenerFramePorNumero(tmp, 18);
+        frameDashIzquierda = obtenerFramePorNumero(tmp, 19);
     }
 
     public void setEstado(boolean moviendose, boolean mirandoIzquierda, boolean enElPiso, float velocidadY) {
-        if (this.enElPiso != enElPiso || this.mirandoIzquierda != mirandoIzquierda) {
+        setEstado(moviendose, mirandoIzquierda, enElPiso, velocidadY, false, mirandoIzquierda ? -1 : 1);
+    }
+
+    public void setEstado(
+        boolean moviendose,
+        boolean mirandoIzquierda,
+        boolean enElPiso,
+        float velocidadY,
+        boolean haciendoDash,
+        int direccionDash) {
+
+        if (this.enElPiso != enElPiso
+            || this.mirandoIzquierda != mirandoIzquierda
+            || this.haciendoDash != haciendoDash) {
             stateTime = 0f;
             tiempoCaida = 0f;
         }
@@ -151,22 +164,23 @@ public class Jugador extends Entidad {
         this.mirandoIzquierda = mirandoIzquierda;
         this.enElPiso = enElPiso;
         this.velocidadY = velocidadY;
+        this.haciendoDash = haciendoDash;
+        this.direccionDash = direccionDash;
     }
 
     public void render(SpriteBatch batch, float delta) {
         TextureRegion frameActual;
 
-        if (!enElPiso) {
-            // EN EL AIRE
+        if (haciendoDash) {
+            tiempoCaida = 0f;
+            boolean dashIzquierda = (direccionDash < 0) || (direccionDash == 0 && mirandoIzquierda);
+            frameActual = dashIzquierda ? frameDashIzquierda : frameDashDerecha;
+        } else if (!enElPiso) {
             if (velocidadY >= 0) {
-                // Impulso hacia arriba: Frame de Salto
                 tiempoCaida = 0f;
                 frameActual = mirandoIzquierda ? frameSaltoIzquierda : frameSaltoDerecha;
             } else {
-                // Descendiendo
                 tiempoCaida += delta;
-
-                // Sostiene el primer frame de caída por 0.12 segundos y luego pasa al estático
                 if (tiempoCaida < 0.3f) {
                     frameActual = mirandoIzquierda ? frameCaidaIzquierdaInicio : frameCaidaDerechaInicio;
                 } else {
@@ -174,7 +188,6 @@ public class Jugador extends Entidad {
                 }
             }
         } else if (moviendose) {
-            // EN EL PISO CAMINANDO
             stateTime += delta;
             if (mirandoIzquierda) {
                 frameActual = animCaminarIzquierda.getKeyFrame(stateTime, true);
@@ -182,19 +195,24 @@ public class Jugador extends Entidad {
                 frameActual = animCaminarDerecha.getKeyFrame(stateTime, true);
             }
         } else {
-            // EN EL PISO QUIETO
             stateTime = 0f;
             tiempoCaida = 0f;
-            frameActual = frameQuieto;
+            frameActual = frameEstatico;
         }
 
         batch.draw(
-        	    frameActual,
-        	    getPosicion().getX(),
-        	    getPosicion().getY() + OFFSET_SPRITE_Y,
-        	    ANCHO_SPRITE,
-        	    ALTO_SPRITE
-        	);
+            frameActual,
+            getPosicion().getX(),
+            getPosicion().getY() + OFFSET_SPRITE_Y,
+            ANCHO_SPRITE,
+            ALTO_SPRITE
+        );
+    }
+
+    public void dispose() {
+        if (kmdSheet != null) {
+            kmdSheet.dispose();
+        }
     }
 
     //----------------------------\/POCIMA CURATIVA\/-----------------------------

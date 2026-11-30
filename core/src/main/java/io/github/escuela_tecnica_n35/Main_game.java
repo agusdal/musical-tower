@@ -1040,9 +1040,7 @@ public class Main_game extends ApplicationAdapter {
 
     private boolean jugadorEstaEnPuerta(Rectangle puerta) {
         Rectangle cuerpo = obtenerHitboxJugador();
-        float centroJugadorX = cuerpo.x + cuerpo.width / 2f;
-        float centroJugadorY = cuerpo.y + cuerpo.height / 2f;
-        return puerta.contains(centroJugadorX, centroJugadorY);
+        return cuerpo.overlaps(puerta);
     }
 
     private boolean estaEnPuertaLateralActiva() {
@@ -1105,8 +1103,11 @@ public class Main_game extends ApplicationAdapter {
     }
 
     private void limitarJugadorAHabitacion() {
-        float minimoX = 0f;
-        float maximoX = ANCHO_MUNDO - jugador.getAnchoSprite();
+        Rectangle hitbox = obtenerHitboxJugador();
+        float offsetHitboxX = hitbox.x - jugador.getPosicion().getX();
+
+        float minimoX = -offsetHitboxX;
+        float maximoX = ANCHO_MUNDO - offsetHitboxX - hitbox.width;
         float posicionX = jugador.getPosicion().getX();
 
         if (posicionX < minimoX) {
@@ -1169,17 +1170,22 @@ public class Main_game extends ApplicationAdapter {
         shapeRenderer.end();
 
         // Dibujo de texturas de los ascensores (puertas verticales)
+        // Dibujo de texturas de los ascensores (puertas verticales)
         batch.begin();
         float anchoAscensorVisual = 300f;
+        float ajusteX = -6f; // Mové a la izquierda (-) o derecha (+) si la columna no cae centrada
+        float ajusteY = 35f; // Subí (+) o bajá (-) para que la base coincida con el suelo
 
         if (juego.haySalaEnDireccion(-1, 0)) {
-            float centroX = puertaArriba.x + (puertaArriba.width / 2f) - (anchoAscensorVisual / 2f);
-            batch.draw(regionAscensorArriba, centroX, puertaArriba.y, anchoAscensorVisual, puertaArriba.height);
+            float centroX = puertaArriba.x + (puertaArriba.width / 2f) - (anchoAscensorVisual / 2f) + ajusteX;
+            float posY = puertaArriba.y + ajusteY;
+            batch.draw(regionAscensorArriba, centroX, posY, anchoAscensorVisual, puertaArriba.height);
         }
 
         if (juego.haySalaEnDireccion(1, 0)) {
-            float centroX = puertaAbajo.x + (puertaAbajo.width / 2f) - (anchoAscensorVisual / 2f);
-            batch.draw(regionAscensorAbajo, centroX, puertaAbajo.y, anchoAscensorVisual, puertaAbajo.height);
+            float centroX = puertaAbajo.x + (puertaAbajo.width / 2f) - (anchoAscensorVisual / 2f) + ajusteX;
+            float posY = puertaAbajo.y + ajusteY;
+            batch.draw(regionAscensorAbajo, centroX, posY, anchoAscensorVisual, puertaAbajo.height);
         }
 
         batch.end();
@@ -1405,6 +1411,7 @@ public class Main_game extends ApplicationAdapter {
                 return;
             }
             pogo.iniciarCooldown();
+            jugador.iniciarGolpe(Jugador.TipoGolpe.ABAJO, 0.18f);
 
             Rectangle hitboxPogo = obtenerHitboxPogoJugador();
             hitboxAtaqueDebug.set(hitboxPogo.x, hitboxPogo.y, hitboxPogo.width, hitboxPogo.height);
@@ -1434,6 +1441,8 @@ public class Main_game extends ApplicationAdapter {
             }
 
             ataqueArriba.iniciarCooldown();
+            jugador.iniciarGolpe(Jugador.TipoGolpe.ARRIBA, 0.18f);
+
             Rectangle hitboxAtaqueArriba = obtenerHitboxAtaqueArribaJugador();
             hitboxAtaqueDebug.set(hitboxAtaqueArriba.x, hitboxAtaqueArriba.y, hitboxAtaqueArriba.width, hitboxAtaqueArriba.height);
             tiempoHitboxAtaqueDebug = 0.15f;
@@ -1459,6 +1468,8 @@ public class Main_game extends ApplicationAdapter {
         }
 
         ataqueNormal.iniciarCooldown();
+        jugador.iniciarGolpe(Jugador.TipoGolpe.NORMAL, 0.18f);
+
         Rectangle hitboxAtaque = obtenerHitboxAtaqueJugador();
 
         hitboxAtaqueDebug.set(hitboxAtaque.x, hitboxAtaque.y, hitboxAtaque.width, hitboxAtaque.height);

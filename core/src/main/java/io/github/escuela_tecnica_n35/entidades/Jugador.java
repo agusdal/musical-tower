@@ -7,17 +7,27 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 public class Jugador extends Entidad {
 
+    public enum TipoGolpe {
+        NINGUNO,
+        NORMAL,
+        ARRIBA,
+        ABAJO
+    }
+
     private int monedas;
     private Inventario inventario;
     private Item objetoActivo;
 
     private static final float OFFSET_SPRITE_Y = -45f;
     private static final float ANCHO_SPRITE = 340f;
-    private static final float ALTO_SPRITE = 300f;
+    private static final float ALTO_SPRITE = 320f;
+
+    private static final int KMD_COLS = 4;
+    private static final int KMD_ROWS = 9;
 
     private Texture kmdSheet;
 
-    // Frames individuales (KMD.png: 3 columnas x 7 filas)
+    // Frames individuales (KMD.png: 4 columnas x 9 filas)
     private TextureRegion frameEstatico;
 
     private TextureRegion frameSaltoDerecha;
@@ -30,12 +40,24 @@ public class Jugador extends Entidad {
     private TextureRegion frameCaidaIzquierdaEstatico;
     private TextureRegion frameDashIzquierda;
 
-    // Animaciones de caminata
+    // Animaciones
     private Animation<TextureRegion> animCaminarDerecha;
     private Animation<TextureRegion> animCaminarIzquierda;
 
+    private Animation<TextureRegion> animAtaqueDerecha;
+    private Animation<TextureRegion> animAtaqueIzquierda;
+    private Animation<TextureRegion> animGolpeArribaDerecha;
+    private Animation<TextureRegion> animGolpeArribaIzquierda;
+    private Animation<TextureRegion> animGolpeAbajoDerecha;
+    private Animation<TextureRegion> animGolpeAbajoIzquierda;
+
     private float stateTime = 0f;
     private float tiempoCaida = 0f;
+
+    // Estado de golpe
+    private TipoGolpe tipoGolpeActual = TipoGolpe.NINGUNO;
+    private float tiempoGolpe = 0f;
+    private float duracionGolpe = 0.18f;
 
     // Estados
     private boolean moviendose = false;
@@ -65,8 +87,8 @@ public class Jugador extends Entidad {
 
     private TextureRegion obtenerFramePorNumero(TextureRegion[][] grilla, int numeroFrame) {
         int indice = numeroFrame - 1;
-        int fila = indice / 3;
-        int col = indice % 3;
+        int fila = indice / KMD_COLS;
+        int col = indice % KMD_COLS;
         return grilla[fila][col];
     }
 
@@ -96,8 +118,6 @@ public class Jugador extends Entidad {
         agregarAtaque(ataquePogo);
 
         kmdSheet = new Texture("KMD.png");
-        int KMD_COLS = 3;
-        int KMD_ROWS = 7;
 
         TextureRegion[][] tmp = TextureRegion.split(
             kmdSheet,
@@ -136,9 +156,59 @@ public class Jugador extends Entidad {
         frameCaidaIzquierdaInicio = obtenerFramePorNumero(tmp, 16);
         frameCaidaIzquierdaEstatico = obtenerFramePorNumero(tmp, 17);
 
-        // 18: dash hacia la derecha | 19: dash hacia la izquierda
-        frameDashDerecha = obtenerFramePorNumero(tmp, 18);
-        frameDashIzquierda = obtenerFramePorNumero(tmp, 19);
+        // 18 a 20: ataque hacia la derecha
+        TextureRegion[] framesAtaqueDer = new TextureRegion[3];
+        for (int i = 0; i < 3; i++) {
+            framesAtaqueDer[i] = obtenerFramePorNumero(tmp, 18 + i);
+        }
+        animAtaqueDerecha = new Animation<TextureRegion>(0.06f, framesAtaqueDer);
+
+        // 21: dash hacia la derecha
+        frameDashDerecha = obtenerFramePorNumero(tmp, 21);
+
+        // 22 a 24: golpe hacia la izquierda
+        TextureRegion[] framesAtaqueIzq = new TextureRegion[3];
+        for (int i = 0; i < 3; i++) {
+            framesAtaqueIzq[i] = obtenerFramePorNumero(tmp, 22 + i);
+        }
+        animAtaqueIzquierda = new Animation<TextureRegion>(0.06f, framesAtaqueIzq);
+
+        // 25: dash hacia la izquierda
+        frameDashIzquierda = obtenerFramePorNumero(tmp, 25);
+
+        // 26 y 27: golpe hacia arriba mirando a la derecha
+        animGolpeArribaDerecha = new Animation<TextureRegion>(
+            0.09f,
+            obtenerFramePorNumero(tmp, 26),
+            obtenerFramePorNumero(tmp, 27)
+        );
+
+        // 28 y 29: golpe hacia arriba mirando a la izquierda
+        animGolpeArribaIzquierda = new Animation<TextureRegion>(
+            0.09f,
+            obtenerFramePorNumero(tmp, 28),
+            obtenerFramePorNumero(tmp, 29)
+        );
+
+        // 30 y 31: golpe hacia abajo mirando a la derecha
+        animGolpeAbajoDerecha = new Animation<TextureRegion>(
+            0.09f,
+            obtenerFramePorNumero(tmp, 30),
+            obtenerFramePorNumero(tmp, 31)
+        );
+
+        // 32 y 33: golpe hacia abajo mirando a la izquierda
+        animGolpeAbajoIzquierda = new Animation<TextureRegion>(
+            0.09f,
+            obtenerFramePorNumero(tmp, 32),
+            obtenerFramePorNumero(tmp, 33)
+        );
+    }
+
+    public void iniciarGolpe(TipoGolpe tipo, float duracion) {
+        this.tipoGolpeActual = tipo;
+        this.duracionGolpe = Math.max(0.05f, duracion);
+        this.tiempoGolpe = this.duracionGolpe;
     }
 
     public void setEstado(boolean moviendose, boolean mirandoIzquierda, boolean enElPiso, float velocidadY) {
@@ -171,7 +241,33 @@ public class Jugador extends Entidad {
     public void render(SpriteBatch batch, float delta) {
         TextureRegion frameActual;
 
-        if (haciendoDash) {
+        if (tiempoGolpe > 0f) {
+            float transcurrido = duracionGolpe - tiempoGolpe;
+            tiempoGolpe -= delta;
+
+            switch (tipoGolpeActual) {
+                case ARRIBA:
+                    frameActual = mirandoIzquierda
+                        ? animGolpeArribaIzquierda.getKeyFrame(transcurrido, false)
+                        : animGolpeArribaDerecha.getKeyFrame(transcurrido, false);
+                    break;
+                case ABAJO:
+                    frameActual = mirandoIzquierda
+                        ? animGolpeAbajoIzquierda.getKeyFrame(transcurrido, false)
+                        : animGolpeAbajoDerecha.getKeyFrame(transcurrido, false);
+                    break;
+                case NORMAL:
+                default:
+                    frameActual = mirandoIzquierda
+                        ? animAtaqueIzquierda.getKeyFrame(transcurrido, false)
+                        : animAtaqueDerecha.getKeyFrame(transcurrido, false);
+                    break;
+            }
+
+            if (tiempoGolpe <= 0f) {
+                tipoGolpeActual = TipoGolpe.NINGUNO;
+            }
+        } else if (haciendoDash) {
             tiempoCaida = 0f;
             boolean dashIzquierda = (direccionDash < 0) || (direccionDash == 0 && mirandoIzquierda);
             frameActual = dashIzquierda ? frameDashIzquierda : frameDashDerecha;

@@ -67,20 +67,13 @@ public class Proyectil {
     }
 
 
-    public void actualizar(
-            float delta) {
+    public void actualizar(float delta) {
+        posicion.moverX(direccionX * velocidad * delta);
+        posicion.moverY(direccionY * velocidad * delta);
+    }
 
-        posicion.moverX(
-            direccionX
-            * velocidad
-            * delta
-        );
-
-        posicion.moverY(
-            direccionY
-            * velocidad
-            * delta
-        );
+    public boolean vaHaciaIzquierda() {
+        return direccionX < 0f;
     }
 
 

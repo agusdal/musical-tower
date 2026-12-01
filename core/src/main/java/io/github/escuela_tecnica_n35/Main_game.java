@@ -62,6 +62,10 @@ public class Main_game extends ApplicationAdapter {
 
     private GestorPartidas gestorPartidas;
     private MenuPartidas menuPartidas;
+    private Texture texturaFuego;
+    private TextureRegion[] framesFuegoIzquierda;
+    private TextureRegion[] framesFuegoDerecha;
+    private float tiempoAnimacionFuego;
 
     private boolean viendoPartidas;
 
@@ -315,6 +319,27 @@ public class Main_game extends ApplicationAdapter {
         duracionDash = 0.15f;
         cooldownDash = 0.45f;
         direccionDash = 1;
+        texturaFuego = new Texture("fuego.png");
+        int anchoCeldaFuego = texturaFuego.getWidth() / 3;
+        int altoCeldaFuego = texturaFuego.getHeight() / 3;
+        TextureRegion[][] grillaFuego = TextureRegion.split(
+            texturaFuego,
+            anchoCeldaFuego,
+            altoCeldaFuego
+        );
+
+        framesFuegoIzquierda = new TextureRegion[4];
+        framesFuegoDerecha = new TextureRegion[4];
+
+        for (int i = 0; i < 8; i++) {
+            int fila = i / 3;
+            int col = i % 3;
+            if (i < 4) {
+                framesFuegoIzquierda[i] = grillaFuego[fila][col];
+            } else {
+                framesFuegoDerecha[i - 4] = grillaFuego[fila][col];
+            }
+        }
     }
 
     @Override
@@ -620,6 +645,7 @@ public class Main_game extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+
         batch.dispose();
 
         musica.dispose();
@@ -634,6 +660,9 @@ public class Main_game extends ApplicationAdapter {
         texturaMoneda.dispose();
         if (jugador != null) {
             jugador.dispose();
+        }
+        if (texturaFuego != null) {
+            texturaFuego.dispose();
         }
         texturaBicho.dispose();
         texturaMosca.dispose();
@@ -1913,15 +1942,25 @@ public class Main_game extends ApplicationAdapter {
             return;
         }
 
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(Color.ORANGE);
+        float duracionFrame = 0.08f;
+        int indiceFrame = ((int) (tiempoAnimacionFuego / duracionFrame)) % 4;
+        float escalaVisual = 3.0f; // Subí o bajá este valor para cambiar el tamaño visual
 
+        batch.begin();
         for (Proyectil proyectil : salaActual.getProyectiles()) {
             Rectangle hitbox = obtenerHitboxProyectil(proyectil);
-            shapeRenderer.rect(hitbox.x, hitbox.y, hitbox.width, hitbox.height);
-        }
+            TextureRegion frame = proyectil.vaHaciaIzquierda()
+                ? framesFuegoIzquierda[indiceFrame]
+                : framesFuegoDerecha[indiceFrame];
 
-        shapeRenderer.end();
+            float anchoVisual = hitbox.width * escalaVisual;
+            float altoVisual = hitbox.height * escalaVisual;
+            float drawX = hitbox.x + (hitbox.width - anchoVisual) / 2f;
+            float drawY = hitbox.y + (hitbox.height - altoVisual) / 2f;
+
+            batch.draw(frame, drawX, drawY, anchoVisual, altoVisual);
+        }
+        batch.end();
     }
 
     private boolean jugadorTocaEnemigo(Enemigo enemigo) {
@@ -2051,7 +2090,7 @@ public class Main_game extends ApplicationAdapter {
         }
     }
 
-    private void actualizarProyectiles(float delta) {
+    private void  actualizarProyectiles(float delta) {
         Sala salaActual = juego.getSalaActual();
         ArrayList<Proyectil> proyectiles = salaActual.getProyectiles();
 
@@ -2091,6 +2130,7 @@ public class Main_game extends ApplicationAdapter {
                 gameOver = true;
             }
         }
+        tiempoAnimacionFuego += delta;
     }
 
     private void comprobarRecogerItem() {

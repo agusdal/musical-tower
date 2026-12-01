@@ -18,9 +18,9 @@ public class Jugador extends Entidad {
     private Inventario inventario;
     private Item objetoActivo;
 
-    private static final float OFFSET_SPRITE_Y = -45f;
-    private static final float ANCHO_SPRITE = 340f;
-    private static final float ALTO_SPRITE = 320f;
+    private static final float OFFSET_SPRITE_Y = -75f;
+    private static final float ANCHO_SPRITE = 430f;
+    private static final float ALTO_SPRITE = 370f;
 
     private static final int KMD_COLS = 4;
     private static final int KMD_ROWS = 9;

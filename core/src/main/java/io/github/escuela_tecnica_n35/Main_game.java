@@ -128,7 +128,7 @@ public class Main_game extends ApplicationAdapter {
     private boolean mirandoIzquierda = false;
     private ShapeRenderer shapeRenderer;
 
-    private static final float ANCHO_JUGADOR = 80;
+    private static final float ANCHO_JUGADOR = 100;
     private static final float ALTO_JUGADOR = 80;
 
     private static final float ANCHO_HITBOX_JUGADOR = 80f;
@@ -1778,10 +1778,12 @@ public class Main_game extends ApplicationAdapter {
                 float anchoVisual = anchoFrame * escala;
                 float altoVisual = altoFrame * escala;
 
+                float offsetVisualY = 10f;
+
                 batch.draw(
                     texturaBicho,
                     hitbox.x + (hitbox.width - anchoVisual) / 2f,
-                    hitbox.y,
+                    hitbox.y + offsetVisualY,
                     anchoVisual,
                     altoVisual,
                     enemigo.getSourceX(texturaBicho.getWidth()),
